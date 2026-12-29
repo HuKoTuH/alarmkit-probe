@@ -1,0 +1,30 @@
+name: build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build without a signature
+        run: |
+          xcodebuild -version
+          xcodebuild -project AlarmProbe.xcodeproj -target AlarmProbe -configuration Release -sdk iphoneos \
+            SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || status=$?
+          grep -E "error:|warning:|BUILD" build.log | sort -u || true
+          [ -z "$status" ] || { tail -40 build.log; exit "$status"; }
+      - name: Pack
+        run: |
+          mkdir Payload
+          cp -R build/Release-iphoneos/AlarmProbe.app Payload/
+          zip -qry AlarmProbe.ipa Payload
+          ls -la AlarmProbe.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlarmProbe
+          path: AlarmProbe.ipa
+          retention-days: 30
